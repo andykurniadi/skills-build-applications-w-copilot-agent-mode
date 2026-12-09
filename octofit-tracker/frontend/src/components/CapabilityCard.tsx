@@ -2,6 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { getJson } from '../api/client.js';
 
 type ApiRecord = Record<string, unknown>;
+
+function isApiRecord(value: unknown): value is ApiRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 type Props = {
   title: string;
   description: string;
@@ -27,11 +32,14 @@ export function CapabilityCard({
     setItems(null);
     setError('');
 
-    getJson<Record<string, unknown>>(endpoint)
+    getJson<unknown>(endpoint)
       .then((data) => {
         if (!active) return;
-        const records = data[dataKey];
-        setItems(Array.isArray(records) ? records as ApiRecord[] : []);
+        const records = isApiRecord(data) ? data[dataKey] : undefined;
+        if (!Array.isArray(records) || !records.every(isApiRecord)) {
+          throw new Error('Invalid response from server');
+        }
+        setItems(records);
       })
       .catch((reason: unknown) => {
         if (!active) return;

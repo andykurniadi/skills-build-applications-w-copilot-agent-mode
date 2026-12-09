@@ -69,6 +69,15 @@ describe('OctoFit presentation contract', () => {
         await waitFor(() => expect(screen.getByText(capability.emptyText)).toBeInTheDocument());
       });
 
+      it.each([
+        ['missing data', {}],
+        ['invalid record', { [Object.keys(capability.empty)[0]]: [null] }],
+      ])('announces an invalid response with %s as an error', async (_description, response) => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(response), { status: 200 })));
+        renderRoute(capability.route);
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/invalid response/i));
+      });
+
       it('announces API failures as an accessible alert', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ message: 'Unavailable' }), { status: 503 })));
         renderRoute(capability.route);
