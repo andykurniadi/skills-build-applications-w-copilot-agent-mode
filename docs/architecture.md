@@ -30,20 +30,32 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Build each capability as a React route component that uses the shared `getJson` API client and renders loading, empty, success, and accessible error states. Keep API response types and request URL construction in the frontend presentation/data-access layer; do not expose the Express port or add a browser authentication flow.
+- Logic tier decision: Keep Express routes thin and place validation and domain operations in `octofitService.ts`. Convert invalid input and missing resources into deliberate `400` or `404` responses through the existing application error handler, never as Mongo cast errors or `500` responses.
+- Data tier decision: Define required Mongoose fields and references in the models, seed stable demo records through idempotent upserts, and preserve application and sentinel records not owned by the seed. Use MongoDB only at `27017`.
+- Activity tracking approach: Validate `userId`, `teamId`, `type`, and `minutes` in the service before querying or creating. Require well-formed ObjectIds for existing user and team documents, compute positive activity points consistently, and store `user`, `team`, `type`, `minutes`, `points`, and `occurredAt`.
+- Team management approach: Validate a non-empty team name and preserve submitted `name` and `mascot`. Default `members` to an empty array and accept existing member ObjectIds without changing the team-member relationship outside the team request.
+- Leaderboard approach: Aggregate all activity points by team, look up the team names, sort descending by `totalPoints`, and assign a 1-based rank. Teams with no activities may remain absent from the leaderboard unless the seed or contract introduces an explicit team requirement.
+- Workout suggestions approach: Decode the `:userEmail` route parameter, find the matching user, and match workout recommendations to the user's `fitnessGoal` or most recent/repeated activity pattern. Return a first result with a clear reason and return a deliberate `404` when no user exists.
 
 ## Test plan
 
 Record the commands you run and what each failure means.
 
 - Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
+  - Runs Mongoose validation and idempotent seed contract tests.
+  - A failure means a required model field is missing, seed fixtures are incomplete or non-idempotent, or existing/sentinel records are being altered.
 - API command: `npm run test:api --prefix octofit-tracker/backend`
+  - Runs Supertest coverage for activities, teams, leaderboard, and workout suggestions.
+  - A failure means route/service behavior does not implement the API contract, reference validation is unsafe, aggregation is incorrect, or an error is returning `500` instead of a deliberate `4xx`.
 - Frontend command: `npm test --prefix octofit-tracker/frontend`
+  - Runs React route and component contract tests for API data, loading, empty, and error states.
+  - A failure means a capability view is still pending, bypasses the shared API client, does not request the seeded user's workout suggestions, or lacks accessible status/alert content.
 - Backend build command: `npm run build --prefix octofit-tracker/backend`
+  - Runs TypeScript validation without emitting files.
+  - A failure means Express, Mongoose, route, or service types do not compile.
 - Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+  - Runs TypeScript validation and the Vite production build.
+  - A failure means React component, routing, API, or Vite configuration types/build behavior are incomplete.
+
+Run the data contract first, then the API contract, then the frontend contract. Run both build commands after the focused tests pass. A passing tier must not hide a failure in a downstream tier: preserve its test order and rerun the smallest failing command after each change.
