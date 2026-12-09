@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { getJson } from '../api/client.js';
 
 type ApiRecord = Record<string, unknown>;
 
@@ -10,7 +9,7 @@ function isApiRecord(value: unknown): value is ApiRecord {
 type Props = {
   title: string;
   description: string;
-  endpoint: string;
+  load: () => Promise<unknown>;
   dataKey: string;
   emptyText: string;
   renderItem: (item: ApiRecord, index: number) => ReactNode;
@@ -19,7 +18,7 @@ type Props = {
 export function CapabilityCard({
   title,
   description,
-  endpoint,
+  load,
   dataKey,
   emptyText,
   renderItem,
@@ -32,7 +31,7 @@ export function CapabilityCard({
     setItems(null);
     setError('');
 
-    getJson<unknown>(endpoint)
+    load()
       .then((data) => {
         if (!active) return;
         const records = isApiRecord(data) ? data[dataKey] : undefined;
@@ -50,7 +49,7 @@ export function CapabilityCard({
     return () => {
       active = false;
     };
-  }, [endpoint, dataKey, title]);
+  }, [load, dataKey, title]);
 
   return (
     <section className="card h-100">
